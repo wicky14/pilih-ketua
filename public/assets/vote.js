@@ -137,7 +137,7 @@ function latestNotice() {
 
 function alreadyVotedBanner() {
   if (!state.data?.has_voted) return '';
-  const candidate = state.data.candidates.find((c) => c.id === state.data.my_candidate_id);
+  const candidate = (state.data.candidates || []).find((c) => c.id === state.data.my_candidate_id);
   const canChange = state.data.allow_revote && state.data.election.status === 'open';
   return `<div class="banner">
     <span aria-hidden="true">✓</span>
@@ -195,7 +195,7 @@ function renderLanding() {
   </div>
 
   <div class="meta-line">
-    <span>${state.data.candidates.length} calon</span>
+    <span>${(state.data.candidates || []).length} calon</span>
     <span class="sep"></span>
     <span class="votes-count" data-live-total>${state.data.total_votes} suara masuk</span>
   </div>
@@ -233,7 +233,11 @@ function renderCandidates() {
       <p class="section-sub">Semua calon tampil di bawah. Urutan diacak — pilih siapa saja.</p>
     </div>
   </div>
-  <div class="cards" data-cards>${cards}</div>
+  ${
+    cards
+      ? `<div class="cards" data-cards>${cards}</div>`
+      : '<div class="state-card fade-up"><h2 class="state-title">Belum Ada Calon</h2><p class="state-sub">Panitia belum menampilkan calon untuk pemilihan ini.</p></div>'
+  }
   ${footer()}`;
 }
 
@@ -282,7 +286,8 @@ function renderProfile() {
 }
 
 function renderSuccess() {
-  const candidate = state.data.candidates.find((c) => c.id === state.data.my_candidate_id);
+  const candidates = state.data.candidates || [];
+  const candidate = candidates.find((c) => c.id === state.data.my_candidate_id);
   const canChange = state.data.allow_revote && state.data.election.status === 'open';
   return `${topbar()}
   <section class="success fade-up">
@@ -300,7 +305,7 @@ function renderSuccess() {
     <p class="success-sub">Terima kasih${candidate ? `, pilihanmu untuk <b>${escapeHtml(candidate.name)}</b>` : ''} sudah masuk.</p>
     <div class="success-stats">
       <div class="success-stat"><b data-live-total>${state.data.total_votes}</b><span>Suara masuk</span></div>
-      <div class="success-stat"><b>${state.data.candidates.length}</b><span>Calon</span></div>
+      <div class="success-stat"><b>${candidates.length}</b><span>Calon</span></div>
     </div>
     ${canChange ? `<button class="btn btn-ghost" data-action="change">Ubah pilihan</button>` : `<button class="btn btn-ghost" data-action="home">Kembali</button>`}
   </section>
@@ -473,10 +478,11 @@ async function fetchState() {
 }
 
 function syncOrder() {
-  const ids = state.data.candidates.map((c) => c.id).join(',');
+  const candidates = state.data.candidates || [];
+  const ids = candidates.map((c) => c.id).join(',');
   if (ids === state.orderIds) return;
   state.orderIds = ids;
-  const list = [...state.data.candidates];
+  const list = [...candidates];
   if (state.data.election.randomize_order) {
     for (let i = list.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -493,8 +499,8 @@ function signatureOf(data) {
     data.has_voted,
     data.my_candidate_id,
     data.allow_revote,
-    data.candidates.map((c) => c.id).join(','),
-    data.announcements.map((a) => `${a.id}:${a.title}`),
+    (data.candidates || []).map((c) => c.id).join(','),
+    (data.announcements || []).map((a) => `${a.id}:${a.title}`),
     data.results ? data.results.map((r) => r.votes) : null,
   ]);
 }

@@ -333,7 +333,7 @@ function pageDashboard() {
                 </div>`
               )
               .join('')}</div>`
-          : '<div class="empty">Belum ada calon. Tambahkan di tab Calon.</div>'
+          : '<div class="empty">Belum ada calon. <button class="btn btn-small btn-primary" data-action="quick-new-candidate" type="button" style="margin-left:8px">Tambah calon</button></div>'
       }
     </div>
 
@@ -368,7 +368,7 @@ function pageDashboard() {
 // ------------------------------------------------------------ candidates
 
 function pageCandidates() {
-  const candidates = state.data.candidates;
+  const candidates = state.data.candidates || [];
   const form = state.candidateForm;
 
   return `${form ? candidateFormHtml(form) : ''}
@@ -481,7 +481,7 @@ function announcementStatus(item) {
 }
 
 function pageAnnouncements() {
-  const items = state.data.announcements;
+  const items = state.data.announcements || [];
   const form = state.announcementForm;
 
   return `${form ? announcementFormHtml(form) : ''}
@@ -695,11 +695,11 @@ function bindPhotoInput() {
 // ------------------------------------------------------------ actions
 
 function currentCandidate(id) {
-  return state.data.candidates.find((candidate) => candidate.id === Number(id));
+  return (state.data.candidates || []).find((candidate) => candidate.id === Number(id));
 }
 
 function currentAnnouncement(id) {
-  return state.data.announcements.find((item) => item.id === Number(id));
+  return (state.data.announcements || []).find((item) => item.id === Number(id));
 }
 
 async function submitCandidate(form) {
@@ -829,7 +829,7 @@ async function copyText(text) {
 }
 
 async function moveCandidate(id, direction) {
-  const ids = state.data.candidates.map((candidate) => candidate.id);
+  const ids = (state.data.candidates || []).map((candidate) => candidate.id);
   const index = ids.indexOf(Number(id));
   const next = index + Number(direction);
   if (index < 0 || next < 0 || next >= ids.length) return;
@@ -881,6 +881,15 @@ app.addEventListener('click', async (event) => {
       await api('/api/admin/logout', { method: 'POST', body: '{}' }).catch(() => {});
       state.data = null;
       renderLogin();
+      break;
+
+    case 'quick-new-candidate':
+      state.tab = 'calon';
+      location.hash = 'calon';
+      state.candidateForm = {};
+      state.candidatePhoto = undefined;
+      state.announcementForm = null;
+      renderApp();
       break;
 
     case 'new-candidate':

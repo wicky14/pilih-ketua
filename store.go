@@ -410,7 +410,7 @@ func (s *store) publicCandidates() ([]Candidate, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var list []Candidate
+	list := make([]Candidate, 0)
 	for rows.Next() {
 		candidate, err := scanCandidate(rows)
 		if err != nil {
@@ -430,7 +430,7 @@ func (s *store) allCandidates() ([]Candidate, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var list []Candidate
+	list := make([]Candidate, 0)
 	for rows.Next() {
 		candidate, err := scanCandidate(rows)
 		if err != nil {
@@ -457,7 +457,7 @@ func (s *store) activeAnnouncements(t int64, audience string) ([]Announcement, e
 		return nil, err
 	}
 	defer rows.Close()
-	var list []Announcement
+	list := make([]Announcement, 0)
 	for rows.Next() {
 		var a Announcement
 		var unpublish sql.NullInt64
@@ -482,7 +482,7 @@ func (s *store) allAnnouncements() ([]Announcement, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var list []Announcement
+	list := make([]Announcement, 0)
 	for rows.Next() {
 		var a Announcement
 		var unpublish sql.NullInt64
@@ -542,7 +542,7 @@ func (s *store) resultRows() ([]ResultRow, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var list []ResultRow
+	list := make([]ResultRow, 0)
 	for rows.Next() {
 		var row ResultRow
 		if err := rows.Scan(&row.ID, &row.Name, &row.PhotoPath, &row.Votes); err != nil {
@@ -564,7 +564,7 @@ func (s *store) adminTally() ([]TallyRow, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var list []TallyRow
+	list := make([]TallyRow, 0)
 	for rows.Next() {
 		var row TallyRow
 		var active int
@@ -609,7 +609,7 @@ func (s *store) auditRows() ([]AuditRow, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var list []AuditRow
+	list := make([]AuditRow, 0)
 	for rows.Next() {
 		var row AuditRow
 		if err := rows.Scan(&row.Action, &row.Meta, &row.CreatedAt); err != nil {
