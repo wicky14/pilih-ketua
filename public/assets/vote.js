@@ -11,6 +11,8 @@ const state = {
   selectedId: null,
   order: [],
   orderIds: '',
+  numbers: new Map(),
+  query: '',
   offset: 0,
   busy: false,
   error: '',
@@ -42,6 +44,15 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+}
+
+function normalize(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function initials(name) {
@@ -189,7 +200,7 @@ function renderLanding() {
 
   <div class="cta-row">
     ${primary}
-    ${status === 'open' ? `<button class="btn btn-ghost" data-action="start">Lihat calon dulu</button>` : ''}
+    ${status === 'open' ? `<button class="btn btn-ghost" data-action="start">Cari calon</button>` : ''}
     ${status === 'upcoming' ? `<div class="meta-line">Dibuka ${escapeHtml(formatDate(election.opens_at))}</div>` : ''}
     ${status === 'closed' ? `<div class="meta-line">Ditutup ${escapeHtml(formatDate(election.closes_at))}</div>` : ''}
   </div>
@@ -207,18 +218,23 @@ function renderCandidates() {
   const hasVoted = state.data.has_voted;
   const canChange = state.data.allow_revote && state.data.election.status === 'open';
   const locked = hasVoted && !state.data.allow_revote;
-  const cards = state.order
+  const total = state.order.length;
+
+  const rows = state.order
     .map((candidate, index) => {
+      const number = state.numbers.get(candidate.id) ?? index + 1;
       const selected = state.data.my_candidate_id === candidate.id;
-      return `<article class="candidate-card ${selected ? 'selected' : ''}" data-id="${candidate.id}">
-        <span class="card-number">${pad(index + 1)}</span>
-        <div class="photo-frame">${photoHtml(candidate, index)}</div>
-        <div class="card-body">
-          <h2 class="card-name">${escapeHtml(candidate.name)}</h2>
-          <p class="card-tagline">${escapeHtml(candidate.tagline || 'Calon ketua paguyuban')}</p>
+      const name = escapeHtml(candidate.name);
+      return `<article class="candidate-row ${selected ? 'selected' : ''}" data-candidate data-id="${candidate.id}" data-num="${number}" data-name="${escapeHtml(normalize(candidate.name))}">
+        <div class="row-main" role="button" tabindex="0" data-action="profile" data-id="${candidate.id}" aria-label="Lihat profil ${name}">
+          <span class="row-number">${pad(number)}</span>
+          <div class="row-thumb">${photoHtml(candidate, number)}</div>
+          <div class="row-body">
+            <div class="row-name">${name}</div>
+            <div class="row-tagline">${escapeHtml(candidate.tagline || 'Calon ketua paguyuban')}</div>
+          </div>
         </div>
-        <div class="card-foot">
-          <button class="btn btn-small" data-action="profile" data-id="${candidate.id}">Lihat profil</button>
+        <div class="row-action">
           <button class="btn btn-small ${selected ? 'btn-cyan' : 'btn-primary'}" data-action="choose" data-id="${candidate.id}" ${locked ? 'disabled' : ''}>${locked ? 'Sudah memilih' : selected ? 'Pilihanmu' : hasVoted && canChange ? 'Ganti' : 'Pilih'}</button>
         </div>
       </article>`;
@@ -229,13 +245,31 @@ function renderCandidates() {
   <button class="btn btn-small btn-ghost back-btn" data-action="back">← Kembali</button>
   <div class="section-head fade-up">
     <div>
-      <h1 class="section-title">Kenali<br>Calonmu</h1>
-      <p class="section-sub">Semua calon tampil di bawah. Urutan diacak — pilih siapa saja.</p>
+      <h1 class="section-title">Cari<br>Calonmu</h1>
+      <p class="section-sub">Ketik nama atau nomor calon. Urutan tampil ${
+        state.data.election.randomize_order ? 'diacak' : 'sesuai nomor urut'
+      }.</p>
     </div>
   </div>
+  <div class="search-bar">
+    <div class="search-field">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5" stroke-linecap="square"></path>
+      </svg>
+      <input type="search" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+        placeholder="Cari nama atau nomor calon" aria-label="Cari calon" data-search-input value="${escapeHtml(state.query)}">
+      <button class="search-clear" type="button" data-action="clear-search" aria-label="Hapus pencarian" ${state.query ? '' : 'hidden'}>✕</button>
+    </div>
+    <div class="search-meta"><span data-search-count>${total} calon</span></div>
+  </div>
   ${
-    cards
-      ? `<div class="cards" data-cards>${cards}</div>`
+    rows
+      ? `<div class="cards candidate-list" data-cards>${rows}</div>
+         <div class="state-card search-empty" data-search-empty hidden>
+           <h2 class="state-title">Calon Tidak Ditemukan</h2>
+           <p class="state-sub">Coba kata kunci lain atau <button class="link-btn" type="button" data-action="clear-search">hapus pencarian</button>.</p>
+         </div>`
       : '<div class="state-card fade-up"><h2 class="state-title">Belum Ada Calon</h2><p class="state-sub">Panitia belum menampilkan calon untuk pemilihan ini.</p></div>'
   }
   ${footer()}`;
@@ -248,6 +282,7 @@ function renderProfile() {
     state.view = 'candidates';
     return renderCandidates();
   }
+  const number = state.numbers.get(candidate.id) ?? index + 1;
   const selected = state.data.my_candidate_id === candidate.id;
   const locked = state.data.has_voted && !state.data.allow_revote;
   const misi = String(candidate.misi || '')
@@ -259,9 +294,9 @@ function renderProfile() {
   <button class="btn btn-small btn-ghost back-btn" data-action="back">← Calon</button>
   <section class="profile fade-up">
     <div class="profile-head">
-      <div class="profile-photo">${photoHtml(candidate, index)}</div>
+      <div class="profile-photo">${photoHtml(candidate, number)}</div>
       <div class="profile-info">
-        <span class="pill ${selected ? 'green' : 'muted'}">Calon ${pad(index + 1)}${selected ? ' · pilihanmu' : ''}</span>
+        <span class="pill ${selected ? 'green' : 'muted'}">Calon ${pad(number)}${selected ? ' · pilihanmu' : ''}</span>
         <h1 class="card-name">${escapeHtml(candidate.name)}</h1>
         <p class="profile-tagline">${escapeHtml(candidate.tagline || '')}</p>
       </div>
@@ -480,8 +515,15 @@ async function fetchState() {
 function syncOrder() {
   const candidates = state.data.candidates || [];
   const ids = candidates.map((c) => c.id).join(',');
-  if (ids === state.orderIds) return;
+  if (ids === state.orderIds) {
+    // Set calon sama: pertahankan urutan tampil, tapi segarkan isinya (nama/foto/tagline).
+    const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+    state.order = state.order.map((candidate) => byId.get(candidate.id) || candidate);
+    return;
+  }
   state.orderIds = ids;
+  // Nomor urut selalu mengikuti urutan server (sort_order), bukan urutan acak tampilan.
+  state.numbers = new Map(candidates.map((candidate, index) => [candidate.id, index + 1]));
   const list = [...candidates];
   if (state.data.election.randomize_order) {
     for (let i = list.length - 1; i > 0; i -= 1) {
@@ -490,6 +532,37 @@ function syncOrder() {
     }
   }
   state.order = list;
+}
+
+function applyCandidateFilter() {
+  const query = normalize(state.query);
+  const numeric = query.length > 0 && /^\d+$/.test(query);
+  const tokens = query ? query.split(' ') : [];
+  const rows = document.querySelectorAll('[data-candidate]');
+  let shown = 0;
+
+  rows.forEach((row) => {
+    let match = true;
+    if (query) {
+      if (numeric) {
+        const numQuery = String(parseInt(query, 10));
+        match = (row.dataset.num || '').startsWith(numQuery);
+      } else {
+        match = tokens.every((token) => (row.dataset.name || '').includes(token));
+      }
+    }
+    row.hidden = !match;
+    if (match) shown += 1;
+  });
+
+  const count = document.querySelector('[data-search-count]');
+  if (count) count.textContent = query ? `${shown} dari ${rows.length} calon` : `${rows.length} calon`;
+
+  const empty = document.querySelector('[data-search-empty]');
+  if (empty) empty.hidden = shown !== 0;
+
+  const clear = document.querySelector('.search-clear');
+  if (clear) clear.hidden = !query;
 }
 
 function signatureOf(data) {
@@ -675,6 +748,7 @@ function goHome() {
 
 function render() {
   if (!state.data && state.view !== 'invalid' && state.view !== 'loading') state.view = 'loading';
+  const searchWasFocused = document.activeElement?.matches?.('[data-search-input]');
   switch (state.view) {
     case 'landing':
       app.innerHTML = renderLanding();
@@ -698,6 +772,14 @@ function render() {
       app.innerHTML = renderLoading();
   }
   setMusicUi();
+  applyCandidateFilter();
+  if (searchWasFocused) {
+    const input = document.querySelector('[data-search-input]');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
   tickCountdown();
 }
 
@@ -711,6 +793,7 @@ document.addEventListener('click', (event) => {
 
   switch (action) {
     case 'start':
+      state.query = '';
       state.view = 'candidates';
       render();
       music.click();
@@ -742,6 +825,7 @@ document.addEventListener('click', (event) => {
       music.click();
       break;
     case 'change':
+      state.query = '';
       state.view = 'candidates';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -765,13 +849,49 @@ document.addEventListener('click', (event) => {
       localStorage.setItem('pk_music', state.musicEnabled ? '1' : '0');
       setMusicUi();
       break;
+    case 'clear-search': {
+      state.query = '';
+      const input = document.querySelector('[data-search-input]');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      applyCandidateFilter();
+      music.click();
+      break;
+    }
     default:
       break;
   }
 });
 
+document.addEventListener('input', (event) => {
+  if (!event.target.matches?.('[data-search-input]')) return;
+  state.query = event.target.value;
+  applyCandidateFilter();
+});
+
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeModal();
+  if (event.key === 'Escape') {
+    if (document.querySelector('[data-modal]')) {
+      closeModal();
+      return;
+    }
+    if (state.query) {
+      state.query = '';
+      const input = document.querySelector('[data-search-input]');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      applyCandidateFilter();
+    }
+    return;
+  }
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('.row-main[role="button"]')) {
+    event.preventDefault();
+    event.target.click();
+  }
 });
 
 document.addEventListener('visibilitychange', () => {
